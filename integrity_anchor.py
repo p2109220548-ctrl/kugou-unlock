@@ -8,4 +8,4 @@
 # 酷狗音乐解锁器 · 开发者: 鼠鼠shushuu (shushuu)
 # https://github.com/p2109220548-ctrl · 仅限个人使用 · 禁止商用
 
-ANCHOR_SIGNATURE = "9ab085cad023b13d825d5ca33f7f406e982376654a514c42914d26b6d191cfab065822d4d94d08c89a7ac49cd63f776ef2fc69f7a82e898d79b79349270f2b00"
+ANCHOR_SIGNATURE = "dd889caa7048a35a6aafe3512df5675b04a4eaacec2ecef47aaf12b8be472a6928791f352bdda22d6185a5689a6d1249bd95035d76dde85d90f1a862d41d7e05"

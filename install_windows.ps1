@@ -194,7 +194,7 @@ try {
     $lnk.TargetPath = $pythonw
     $lnk.Arguments  = '"' + (Join-Path $scriptDir "kugou_unlock_gui.py") + '"'
     $lnk.WorkingDirectory = $scriptDir
-    $lnk.Description = "酷狗音乐解锁器 v2.4 · 由 鼠鼠shushuu 开发 · 仅限个人使用"
+    $lnk.Description = "酷狗音乐解锁器 v2.5 · 由 鼠鼠shushuu 开发 · 仅限个人使用"
     $lnk.Save()
     Write-Ok "桌面快捷方式已创建：酷狗音乐解锁器"
 } catch {

@@ -5,12 +5,12 @@
       "size": 3664
     },
     "README.md": {
-      "sha256": "e2e91e442e1d347f26c821ff476515445edb3ec37cf23b95289cb90ea2e32cce",
-      "size": 20993
+      "sha256": "f7571d1ed2dcc378d2bd2fe8aae371af9c7379e5220d9fc81559c8675e0c86e0",
+      "size": 22357
     },
     "SKILL.md": {
-      "sha256": "720097d06de4bdd5cad2c91df47d11dd841979be062af31c886564a671a22e38",
-      "size": 6474
+      "sha256": "a5844684c984d8609e31ee09bd5f46bd222c2f06fd1b7bf5848d37f115686c97",
+      "size": 7019
     },
     "docs/logo.png": {
       "sha256": "425b8f596e657b760a7a48a1f543cd44d03fbd0d4ed7b795d58fdce442fb40b6",
@@ -26,18 +26,20 @@
     },
     "install_windows.bat": {
       "sha256": "030deee844a27ac21a3f64d9959d36a84469bb861f701b5a8d13e0273e923efe",
+      "sha256_lf": "a6b1413ae24a124918b28a2743a4651a897e26ac8d51b1e219ab8d32d8af048a",
       "size": 813
     },
     "install_windows.ps1": {
-      "sha256": "0e293c8f5212610c017f284ed32bbc905debd7a49ff622a4fa8038a1f942a0b2",
+      "sha256": "9403d37ea692105527e615cd9a8fec8903a7217c598312b4e228c8b9ce0ef265",
+      "sha256_lf": "e017ef41fad95b8a285a11b58cced70b069a0d7666c2bb3a847e4c01b9c98ba5",
       "size": 11260
     },
     "kugou_integrity.py": {
-      "sha256": "b40d9607199f25e2a110ee2a261678880b52fa11c4906bccfc9037528e17e577",
-      "size": 10998
+      "sha256": "6476b43edff67b9de2e45e4b13c18b775e31740bfa1e5d1f9ed1f252a87d7fd7",
+      "size": 16235
     },
     "kugou_unlock.py": {
-      "sha256": "f78a1b87ebeaa53c9823ee463749de667b9f1ae968e31fa653fc07028096fd70",
+      "sha256": "87da62ceac93ee0aef752c4d423f368ee523d4861f853ab6852ee7972113f661",
       "size": 41660
     },
     "kugou_unlock_gui.py": {
@@ -57,8 +59,8 @@
       "size": 484
     },
     "酷狗解锁器用户手册.pdf": {
-      "sha256": "a3bd164f1686731088980cda2ec7be8d5deb560be2c3a37f52a26161768c05fd",
-      "size": 1132616
+      "sha256": "6b4b5ee75a5a2a0910ec16795afd4ec60e28866b0b3061313dd39d12162086f0",
+      "size": 1137569
     }
   },
   "protected_files": [
@@ -78,6 +80,6 @@
     "start_kugou_unlocker.bat",
     "酷狗解锁器用户手册.pdf"
   ],
-  "schema": 2,
+  "schema": 3,
   "signing": "Ed25519 (RFC 8032) — private key held by the developer only"
 }

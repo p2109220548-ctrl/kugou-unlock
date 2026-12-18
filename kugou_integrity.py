@@ -18,6 +18,13 @@ Ed25519（RFC 8032）是非对称签名：私钥仅开发者持有、永不随�
   - 完整性清单或锚文件被改动（签名验证失败）
   - 校验逻辑本身被篡改
 
+行尾容错：文本类文件（.py / .md / .txt / .bat / .ps1 / .command / .json）
+在清单里额外记录「CRLF 归一化为 LF 之后」的哈希（sha256_lf）。下载、解压或
+编辑器保存可能只改写行尾而不动内容，这类副本仍视为原版；内容只要有一个字节
+不同，照样拒绝运行。二进制文件（图片 / 安装包 / PDF）必须逐字节一致。
+
+自检：直接运行 `python kugou_integrity.py` 可逐文件打印校验结果。
+
 依 LICENSE 条款：本模块、署名信息与免责声明不得删除或篡改。
 开发者重新打包时请运行 _internal/generate_manifest.py 重新生成清单
 与签名（该工具与私钥仅开发者持有，不随软件分发）。
@@ -29,6 +36,7 @@ Ed25519（RFC 8032）是非对称签名：私钥仅开发者持有、永不随�
 import hashlib
 import json
 import os
+import sys
 
 __author__ = "鼠鼠shushuu (https://github.com/p2109220548-ctrl)"
 __license__ = "Personal-NonCommercial-Use-Only (see LICENSE file)"
@@ -39,6 +47,19 @@ OFFICIAL_URL = "https://github.com/p2109220548-ctrl/kugou-unlock"
 
 MANIFEST_FILE = "integrity_manifest.json"
 ANCHOR_FILE = "integrity_anchor.py"
+
+# 文本类受保护文件：这些文件在 Windows / macOS / Linux 之间可能被编辑器、
+# 解压工具或 git 的 autocrlf 改写过行尾（CRLF ↔ LF）。清单为它们额外记录
+# 「CRLF 归一化为 LF 之后」的哈希（sha256_lf），校验时两者任一命中即通过。
+# 二进制文件（图片 / 安装包 / PDF）不在此列，必须逐字节一致。
+TEXT_EXTENSIONS = (
+    ".py", ".md", ".txt", ".bat", ".ps1", ".command", ".json",
+)
+
+
+def is_text_file(rel):
+    """按扩展名判断是否属于可容忍行尾差异的文本文件。"""
+    return rel.lower().endswith(TEXT_EXTENSIONS)
 
 # 受完整性保护的文件（相对软件根目录；由开发工具生成清单时使用）
 PROTECTED_FILES = [
@@ -211,6 +232,21 @@ def sha256_file(path):
     return h.hexdigest()
 
 
+def sha256_file_lf(path):
+    """把 CRLF 归一化为 LF 之后计算 SHA-256；文件不存在返回 None。
+
+    只用于文本文件：用于识别「内容完全相同、只是行尾被改写」的副本。
+    """
+    h = hashlib.sha256()
+    try:
+        with open(path, "rb") as f:
+            for chunk in iter(lambda: f.read(1 << 20), b""):
+                h.update(chunk.replace(b"\r\n", b"\n"))
+    except OSError:
+        return None
+    return h.hexdigest()
+
+
 def _load_anchor(base_dir):
     """从 anchor 文件读取清单的 Ed25519 签名（不经 sys.path，避免导入副作用）。"""
     path = os.path.join(base_dir, ANCHOR_FILE)
@@ -263,16 +299,102 @@ def verify(base_dir=None):
     # 2. 逐文件比对 SHA-256
     problems = []
     for rel, expect in manifest.get("files", {}).items():
-        path = os.path.join(base, rel.replace("/", os.sep))
-        if not os.path.isfile(path):
+        status, _detail = _check_one(base, rel, expect)
+        if status == "missing":
             problems.append("文件缺失：%s" % rel)
-            continue
-        actual = sha256_file(path)
-        if actual is None:
+        elif status == "unreadable":
             problems.append("文件无法读取：%s" % rel)
-        elif actual != expect.get("sha256"):
+        elif status == "modified":
             problems.append("文件被修改：%s" % rel)
     return (not problems), problems
+
+
+def _check_one(base, rel, expect):
+    """校验单个文件。返回 (状态, 说明)；状态为 ok / ok_lf / modified / missing / unreadable。"""
+    path = os.path.join(base, rel.replace("/", os.sep))
+    if not os.path.isfile(path):
+        return "missing", "文件不存在"
+    actual = sha256_file(path)
+    if actual is None:
+        return "unreadable", "无法读取"
+    want = expect.get("sha256")
+    if actual == want:
+        return "ok", "逐字节一致"
+    # 文本文件：容忍「内容相同、仅行尾（CRLF/LF）不同」的副本
+    if is_text_file(rel):
+        want_lf = expect.get("sha256_lf") or want
+        actual_lf = sha256_file_lf(path)
+        if actual_lf is not None and actual_lf in (want, want_lf):
+            return "ok_lf", "内容一致，仅行尾不同（已容忍）"
+    return "modified", "期望 %s，实际 %s" % (
+        (want or "?")[:16], (actual or "?")[:16])
+
+
+def report(base_dir=None):
+    """自检用：返回逐文件明细列表 [(相对路径, 状态, 说明)]，供命令行打印。"""
+    base = base_dir or os.path.dirname(os.path.abspath(__file__))
+    manifest_path = os.path.join(base, MANIFEST_FILE)
+    if not os.path.isfile(manifest_path):
+        return [("integrity_manifest.json", "missing", "完整性清单缺失")]
+    try:
+        with open(manifest_path, "rb") as f:
+            data = f.read()
+    except OSError:
+        return [("integrity_manifest.json", "unreadable", "完整性清单无法读取")]
+    signature, err = _load_anchor(base)
+    if err:
+        return [("integrity_anchor.py", "modified", err)]
+    if not ed25519_verify(signature, data, bytes.fromhex(_ED25519_PUBKEY_HEX)):
+        return [("integrity_manifest.json", "modified",
+                 "清单签名验证失败（清单或校验锚被修改）")]
+    try:
+        manifest = json.loads(data.decode("utf-8"))
+    except Exception:
+        return [("integrity_manifest.json", "modified", "清单格式损坏")]
+
+    rows = []
+    for rel, expect in manifest.get("files", {}).items():
+        status, detail = _check_one(base, rel, expect)
+        rows.append((rel, status, detail))
+    return rows
+
+
+def main(argv=None):
+    """自检入口：python kugou_integrity.py —— 逐文件打印校验结果。"""
+    argv = list(sys.argv[1:] if argv is None else argv)
+    base = argv[0] if argv else os.path.dirname(os.path.abspath(__file__))
+    print(ASCII_LOGO.strip("\n"))
+    print("完整性自检（目录：%s）" % base)
+    print("-" * 60)
+    rows = report(base)
+    label = {
+        "ok": "正常",
+        "ok_lf": "正常",
+        "modified": "被修改",
+        "missing": "缺失",
+        "unreadable": "无法读取",
+    }
+    bad = 0
+    for rel, status, detail in rows:
+        if status not in ("ok", "ok_lf"):
+            bad += 1
+        print("  [%-4s] %-34s %s" % (label.get(status, status), rel, detail))
+    print("-" * 60)
+    if bad:
+        print("结果：%d 个文件有问题（详见上方列表）。" % bad)
+        print("请从官方页面重新下载完整 ZIP，解压后覆盖本文件夹再使用：")
+        print("  " + OFFICIAL_URL)
+        print("—— " + AUTHOR_LINE + " ——")
+        print("—— " + DISCLAIMER + " ——")
+        return 2
+    print("结果：全部 %d 个受保护文件校验通过。" % len(rows))
+    print("—— " + AUTHOR_LINE + " ——")
+    print("—— " + DISCLAIMER + " ——")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
 
 
 def fail_text(problems):
@@ -287,6 +409,10 @@ def fail_text(problems):
         "为保护你的使用安全与开发者权益，本软件在检测到文件被修改后",
         "将无法继续工作。请前往官方页面重新下载完整原始副本：",
         "  " + OFFICIAL_URL,
+        "",
+        "想知道是哪个文件出了问题？在本文件夹里运行：",
+        "  python kugou_integrity.py",
+        "它会逐个文件列出「正常 / 被修改 / 缺失」。",
         "",
         "—— " + AUTHOR_LINE + " ——",
         "—— " + DISCLAIMER + " ——",
